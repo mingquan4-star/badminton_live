@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-TW" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>羽球賽況</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root,[data-theme=light]{--bg:#f7f6f2;--surface:#fff;--text:#222;--muted:#777;--line:#ddd;--primary:#01696f;--success:#2f7d32;--warn:#d97706;--danger:#c026d3;--shadow:0 8px 28px rgba(0,0,0,.08);--r:18px;--r2:12px;--s1:6px;--s2:10px;--s3:14px;--s4:18px;--s5:24px;--s6:32px;--title:clamp(1.4rem,1rem + 2vw,2.5rem);--big:clamp(1.6rem,1rem + 4vw,3.8rem);--big2:clamp(2.4rem,1.5rem + 7vw,5.8rem)}
+[data-theme=dark]{--bg:#151514;--surface:#1d1c1a;--text:#e7e5e2;--muted:#a09d96;--line:#2c2b29;--shadow:0 10px 28px rgba(0,0,0,.28)}
+*{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:var(--bg);color:var(--text)}
+a{color:inherit;text-decoration:none} button,input,select{font:inherit}
+header{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.1rem;color:var(--primary);flex:1}
+.icon-big{font-size:1.35em}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:transparent;border-radius:999px;padding:9px 14px;cursor:pointer;color:var(--muted)}
+.tab.active{background:var(--primary);border-color:var(--primary);color:#fff}
+main{max-width:1100px;margin:0 auto;padding:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px;margin-bottom:18px}
+.title{font-size:var(--title);font-weight:900;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:.8rem;font-weight:700;background:#eef6f6;color:var(--primary)}
+.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:18px} @media(max-width:900px){.grid{grid-template-columns:1fr}}
+.list{display:grid;gap:12px}
+.item{border:1px solid var(--line);border-radius:16px;padding:14px;background:color-mix(in srgb,var(--surface) 88%, var(--bg))}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.name{font-size:var(--big);font-weight:900;line-height:1.05}
+.scoreWrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;margin-top:16px}
+.score{font-size:var(--big2);font-weight:900;line-height:1;min-width:84px;text-align:center;font-variant-numeric:tabular-nums}
+.btn{border:none;border-radius:14px;padding:10px 14px;cursor:pointer;background:var(--primary);color:#fff;font-weight:800}
+.btn2{border:1px solid var(--line);background:transparent;color:var(--text)}
+.sliderBox{display:grid;grid-template-columns:64px 1fr 64px;gap:12px;align-items:center;margin-top:16px}
+.range{width:100%} .range input{width:100%}
+small{color:var(--muted)}
+.liveDot{width:10px;height:10px;border-radius:50%;background:#ffb000;display:inline-block;animation:p 1.4s infinite}
+@keyframes p{50%{opacity:.25}}
+.bigIcon{font-size:2rem;display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:16px;background:#eef6f6;color:var(--primary)}
+.visIcon{font-size:2.6rem;width:82px;height:82px;border-radius:24px;background:#eef6f6;color:var(--primary)}
+.visItem{display:flex;align-items:center;gap:14px;padding:18px;border-radius:18px;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);margin-bottom:14px}
+.visText{flex:1}
+.visName{font-size:clamp(1.4rem,1rem + 2vw,2rem);font-weight:900;line-height:1.05}
+.visScore{font-size:clamp(1.8rem,1rem + 4vw,3rem);font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+.filter{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.liveBadge{display:inline-flex;align-items:center;gap:6px;background:#fff4d6;color:#a16207;border-radius:999px;padding:4px 10px;font-weight:800;font-size:.78rem}
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i class="fa-solid fa-shuttlecock icon-big"></i><span>羽球賽況</span></div>
+  <div id="conn" class="pill">連線中…</div>
+  <div class="tabs">
+    <button class="tab active" onclick="show('visitor')"><i class="fa-regular fa-eye"></i> 訪客</button>
+    <button class="tab" onclick="show('referee')"><i class="fa-solid fa-whistle"></i> 裁判</button>
+  </div>
+</header>
+<main>
+  <section id="visitorView" class="view">
+    <h1 class="title"><i class="fa-solid fa-trophy"></i> 公開賽況</h1>
+    <div class="filter">
+      <button class="tab active" onclick="setFilter('all',this)">全部</button>
+      <button class="tab" onclick="setFilter('ongoing',this)">進行中</button>
+      <button class="tab" onclick="setFilter('done',this)">已完賽</button>
+      <button class="tab" onclick="setFilter('pending',this)">待賽</button>
+    </div>
+    <div id="visitorList"></div>
+  </section>
+
+  <section id="refView" class="view hidden">
+    <h1 class="title"><i class="fa-solid fa-whistle"></i> 裁判計分</h1>
+    <div class="card">
+      <div class="row"><span class="pill"><span class="liveDot"></span> 自動連線 Supabase</span><small>不需輸入 URL / anon key</small></div>
+      <div id="courtPick" class="row" style="margin-top:12px"></div>
+      <div class="row" style="margin-top:12px"><select id="matchSel" style="flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)"></select><button class="btn" onclick="loadMatch()">載入場次</button></div>
+    </div>
+    <div id="scoreArea" class="card hidden"></div>
+  </section>
+</main>
+<script>
+const SUPABASE_URL='https://dsbrowofkrpotzmicadn.supabase.co';
+const SUPABASE_KEY='sb_publishable_5utSyX56pZyxHSmRdZ9p2w_IUxie95g';
+const COURTS=['1號場','2號場','3號場','4號場'];
+const LIMIT=25;
+let sb=null, rt=null, filter='all', currentCourt='1號場', currentMatch=null, players=[], matches=[];
+function esc(s){return String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')}
+function show(v){document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));document.getElementById(v+'View').classList.remove('hidden');document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));event?.target?.classList.add('active'); if(v==='referee') renderCourtPick();}
+function setFilter(v,el){filter=v;document.querySelectorAll('.filter .tab').forEach(b=>b.classList.remove('active'));el.classList.add('active'); renderVisitor();}
+function name(id){return (players.find(p=>p.id===id)||{}).name||'—'}
+function badge(st){return st==='done'?'已完賽':st==='ongoing'?'進行中':'待賽'}
+function connOK(t){document.getElementById('conn').textContent=t}
+function renderVisitor(){const el=document.getElementById('visitorList');const ms=matches.filter(m=>filter==='all'||m.status===filter); if(!ms.length){el.innerHTML='<div class="card">尚無資料</div>'; return;} el.innerHTML=ms.map(m=>`<div class="visItem"><div class="visIcon"><i class="fa-solid fa-table-tennis-paddle-ball"></i></div><div class="visText"><div class="row"><span class="pill">${esc(m.court)}</span><span class="pill">${esc(m.grp||'')}</span><span class="liveBadge">${badge(m.status)}</span></div><div class="visName">${esc(name(m.p1))} <span style="color:var(--muted)">vs</span> ${esc(name(m.p2))}</div></div><div class="visScore">${m.status==='pending'?'VS':`${m.score_a||0}：${m.score_b||0}`}</div></div>`).join('')}
+function renderCourtPick(){document.getElementById('courtPick').innerHTML=COURTS.map(c=>`<button class="btn2" onclick="pickCourt('${c}')" style="padding:10px 14px;border-radius:999px;background:${c===currentCourt?'#eef6f6':''};border-color:${c===currentCourt?'#01696f':'#ddd'}">${c}</button>`).join('')}
+function pickCourt(c){currentCourt=c; renderCourtPick(); renderMatchSel()}
+function renderMatchSel(){const sel=document.getElementById('matchSel'); const ms=matches.filter(m=>m.court===currentCourt&&m.status!=='done'); sel.innerHTML=ms.map(m=>`<option value="${m.id}">${esc(name(m.p1))} vs ${esc(name(m.p2))} · ${badge(m.status)}</option>`).join('')||'<option>沒有可用場次</option>'}
+function loadMatch(){currentMatch=matches.find(m=>String(m.id)===document.getElementById('matchSel').value); renderScore();}
+function renderScore(){const box=document.getElementById('scoreArea'); if(!currentMatch){box.classList.add('hidden'); return;} const a=currentMatch.score_a||0,b=currentMatch.score_b||0; box.classList.remove('hidden'); box.innerHTML=`<div class="row"><span class="pill">${esc(currentMatch.court)}</span><span class="pill">${esc(currentMatch.grp||'')}</span><span class="pill">${badge(currentMatch.status)}</span></div><div class="scoreWrap"><div style="text-align:center"><div class="name">${esc(name(currentMatch.p1))}</div><div class="score" id="sa">${a}</div><div style="margin-top:8px"><input id="ra" type="range" min="0" max="25" step="1" value="${a}" oninput="syncScore(0,this.value)" class="range"></div></div><div style="font-size:2rem;font-weight:900;color:var(--muted)">:</div><div style="text-align:center"><div class="name">${esc(name(currentMatch.p2))}</div><div class="score" id="sbv">${b}</div><div style="margin-top:8px"><input id="rb" type="range" min="0" max="25" step="1" value="${b}" oninput="syncScore(1,this.value)" class="range"></div></div></div><div class="row" style="margin-top:14px"><button class="btn2" onclick="set0()">重設</button><button class="btn" onclick="finish()">結束比賽</button></div>`}
+function syncScore(side,val){if(!currentMatch)return; val=+val; if(side===0){currentMatch.score_a=val; document.getElementById('sa').textContent=val; document.getElementById('sbv').textContent=currentMatch.score_b||0;} else {currentMatch.score_b=val; document.getElementById('sbv').textContent=val; document.getElementById('sa').textContent=currentMatch.score_a||0;} pushScore();}
+async function pushScore(){if(!sb||!currentMatch)return; await sb.from('matches').update({score_a:currentMatch.score_a,score_b:currentMatch.score_b,status:(currentMatch.score_a||0)>0||(currentMatch.score_b||0)>0?'ongoing':'pending'}).eq('id',currentMatch.id)}
+function set0(){if(!currentMatch)return; currentMatch.score_a=0; currentMatch.score_b=0; document.getElementById('ra').value=0; document.getElementById('rb').value=0; renderScore(); pushScore();}
+async function finish(){if(!currentMatch)return; const a=currentMatch.score_a||0,b=currentMatch.score_b||0; const winner=a>=b?currentMatch.p1:currentMatch.p2; await sb.from('matches').update({status:'done',winner,score_a:a,score_b:b}).eq('id',currentMatch.id); currentMatch.status='done'; renderScore(); renderVisitor();}
+async function loadAll(){const [{data:ps},{data:ms}] = await Promise.all([sb.from('players').select('*').order('id'), sb.from('matches').select('*').order('sort_order').order('id')]); players=ps||[]; matches=ms||[]; renderVisitor(); renderMatchSel(); if(currentMatch){currentMatch=matches.find(m=>m.id===currentMatch.id)||currentMatch; renderScore();}}
+function connect(){sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY); connOK('已連線'); loadAll(); rt=sb.channel('rt').on('postgres_changes',{event:'*',schema:'public',table:'players'},loadAll).on('postgres_changes',{event:'*',schema:'public',table:'matches'},loadAll).subscribe();}
+window.addEventListener('load',()=>{renderCourtPick(); connect();})
+</script>
+</body>
+</html>
